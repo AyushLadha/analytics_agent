@@ -33,14 +33,17 @@ class Catalog:
         df: pd.DataFrame,
         source_file: Optional[str] = None,
     ) -> None:
+        """Insert a DataFrame as a DuckDB table. Replaces if the name exists."""
         if df is None or df.empty:
             raise ValueError(f"Cannot register empty DataFrame as table '{name}'")
 
-        self.conn.register("_tmp_register_view", df)
-        self.conn.execute(
-            f'CREATE OR REPLACE TABLE "{name}" AS SELECT * FROM _tmp_register_view'
-        )
-        self.conn.unregister("_tmp_register_view")
+        # Drop any existing table and fully consume the result.
+        self.conn.execute(f'DROP TABLE IF EXISTS "{name}"').fetchall()
+
+        # DuckDB's "replacement scan" automatically finds the local variable
+        # named `df` in this Python frame and uses it as the source table.
+        # No register/unregister needed, so no stale view state to worry about.
+        self.conn.execute(f'CREATE TABLE "{name}" AS SELECT * FROM df').fetchall()
 
         if source_file is not None:
             self._source_files[name] = source_file
@@ -79,7 +82,8 @@ class Catalog:
         return [self.get_table_info(n) for n in names]
 
     def drop_table(self, name: str) -> None:
-        self.conn.execute(f'DROP TABLE IF EXISTS "{name}"')
+        """Drop a table and forget its metadata. No-op if it does not exist."""
+        self.conn.execute(f'DROP TABLE IF EXISTS "{name}"').fetchall()
         self._source_files.pop(name, None)
 
     def query(self, sql: str) -> pd.DataFrame:
