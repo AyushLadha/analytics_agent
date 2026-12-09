@@ -2,7 +2,7 @@ import streamlit as st
 
 from src.catalog import Catalog
 from src.loaders import load_file
-
+from src.ui.sidebar import render_dataset_panel
 
 # -------------------------------------------------------------------
 # Page setup
@@ -19,12 +19,6 @@ st.caption(
     "Get analysis, charts, and a shareable report."
 )
 
-# Small debug control; remove later or move into a settings expander.
-if st.button("Reset session"):
-    for key in list(st.session_state.keys()):
-        del st.session_state[key]
-    st.rerun()
-    
 # -------------------------------------------------------------------
 # Session state: one Catalog for the whole session
 # -------------------------------------------------------------------
@@ -38,8 +32,7 @@ if "loaded_file_keys" not in st.session_state:
     st.session_state.loaded_file_keys = set()
 
 catalog: Catalog = st.session_state.catalog
-
-
+    
 # -------------------------------------------------------------------
 # File uploader
 # -------------------------------------------------------------------
@@ -78,21 +71,30 @@ if uploaded_files:
 
         st.session_state.loaded_file_keys.add(key)
 
+# -------------------------------------------------------------------
+# Sidebar: dataset panel + debug tools
+# -------------------------------------------------------------------
+with st.sidebar:
+    render_dataset_panel(catalog)
+    st.divider()
+    with st.expander("Debug"):
+        if st.button("Reset session"):
+            for key in list(st.session_state.keys()):
+                del st.session_state[key]
+            st.rerun()
 
 # -------------------------------------------------------------------
 # Main area: status of what has been loaded
 # -------------------------------------------------------------------
-st.divider()
 
+st.divider()
 tables = catalog.list_tables()
 
 if not tables:
     st.info("No data loaded yet. Upload a CSV or Excel file to begin.")
 else:
-    st.success(f"Loaded **{len(tables)}** table(s).")
-    for info in tables:
-        st.write(
-            f"- **{info.name}** — {info.row_count:,} rows, "
-            f"{info.column_count} columns"
-            + (f" (from `{info.source_file}`)" if info.source_file else "")
-        )
+    total_rows = sum(t.row_count for t in tables)
+    st.success(
+        f"Loaded **{len(tables)}** table(s), "
+        f"**{total_rows:,}** total rows. See the sidebar for details."
+    )
