@@ -1,0 +1,41 @@
+product_id,name,category,unit_price
+1,Headphones,Electronics,232.34
+2,Laptop Stand,Electronics,116.69
+3,USB Hub,Electronics,181.01
+4,Monitor,Electronics,359.8
+5,Keyboard,Electronics,88.39
+6,Webcam,Electronics,386.24
+7,SSD,Electronics,368.5
+8,Router,Electronics,352.33
+9,Charger,Electronics,397.28
+10,Speaker,Electronics,337.23
+11,T-Shirt,Apparel,56.65
+12,Hoodie,Apparel,27.06
+13,Cap,Apparel,13.54
+14,Socks,Apparel,107.79
+15,Jacket,Apparel,59.11
+16,Backpack,Apparel,14.87
+17,Belt,Apparel,95.37
+18,Scarf,Apparel,110.8
+19,Gloves,Apparel,100.02
+20,Jeans,Apparel,67.34
+21,Lamp,Home,68.29
+22,Mug,Home,11.84
+23,Blanket,Home,51.01
+24,Candle,Home,23.08
+25,Vase,Home,78.32
+26,Pillow,Home,41.84
+27,Clock,Home,28.91
+28,Mirror,Home,38.43
+29,Plant Pot,Home,38.93
+30,Rug,Home,73.98
+31,Coffee Beans,Food,36.75
+32,Green Tea,Food,11.65
+33,Dark Chocolate,Food,37.01
+34,Granola,Food,13.38
+35,Pasta,Food,27.71
+36,Olive Oil,Food,21.31
+37,Honey,Food,16.21
+38,Spice Mix,Food,35.24
+39,Trail Mix,Food,25.44
+40,Nut Butter,Food,13.05

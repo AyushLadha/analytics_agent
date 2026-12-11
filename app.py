@@ -1,5 +1,6 @@
 import streamlit as st
-
+from pathlib import Path
+import pandas as pd
 from src.catalog import Catalog
 from src.loaders import load_file
 from src.ui.sidebar import render_dataset_panel
@@ -70,6 +71,31 @@ if uploaded_files:
                 st.error(f"Could not register table **{table_name}**: {exc}")
 
         st.session_state.loaded_file_keys.add(key)
+
+# -------------------------------------------------------------------
+# Sample data loader (for demos)
+# -------------------------------------------------------------------
+
+SAMPLE_DIR = Path(__file__).resolve().parent / "data" / "samples"
+
+if SAMPLE_DIR.exists() and any(SAMPLE_DIR.glob("*.csv")):
+    if st.button("📦 Load sample datasets"):
+        loaded_any = False
+        for csv_path in sorted(SAMPLE_DIR.glob("*.csv")):
+            table_name = csv_path.stem  # 'customers', 'products', 'sales'
+            try:
+                df = pd.read_csv(csv_path)
+                catalog.register_table(
+                    name=table_name,
+                    df=df,
+                    source_file=csv_path.name,
+                )
+                st.toast(f"Loaded sample {table_name} ({len(df):,} rows)", icon="✅")
+                loaded_any = True
+            except Exception as exc:
+                st.error(f"Could not load sample **{csv_path.name}**: {exc}")
+        if loaded_any:
+            st.rerun()  # refresh sidebar + main status
 
 # -------------------------------------------------------------------
 # Sidebar: dataset panel + debug tools
