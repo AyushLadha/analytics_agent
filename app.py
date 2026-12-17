@@ -63,6 +63,10 @@ if uploaded_files:
                     df=df,
                     source_file=uploaded.name,
                 )
+                 # Drop any stale profile cached under this table name.
+                for k in [k for k in st.session_state.keys()
+                    if k.startswith(f"profile_cache__{table_name}__")]:
+                    del st.session_state[k]
                 st.toast(
                     f"Loaded {table_name} ({len(df):,} rows)",
                     icon="✅",
@@ -90,13 +94,24 @@ if SAMPLE_DIR.exists() and any(SAMPLE_DIR.glob("*.csv")):
                     df=df,
                     source_file=csv_path.name,
                 )
-                st.toast(f"Loaded sample {table_name} ({len(df):,} rows)", icon="✅")
+                # Drop any stale profile cached under this table name.
+                for k in [
+                    k for k in st.session_state.keys()
+                    if k.startswith(f"profile_cache__{table_name}__")
+                ]:
+                    del st.session_state[k]
+
+                st.toast(
+                    f"Loaded sample {table_name} ({len(df):,} rows)",
+                    icon="✅",
+                )
                 loaded_any = True
             except Exception as exc:
                 st.error(f"Could not load sample **{csv_path.name}**: {exc}")
-        if loaded_any:
-            st.rerun()  # refresh sidebar + main status
 
+        if loaded_any:
+            st.rerun()
+            
 # -------------------------------------------------------------------
 # Sidebar: dataset panel + debug tools
 # -------------------------------------------------------------------
