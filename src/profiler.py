@@ -159,7 +159,6 @@ def profile_column(
 
     return profile
 
-
 # ---------- small cast helpers (tolerate NaN and None cleanly) ----------
 def _as_float(v) -> Optional[float]:
     if v is None or pd.isna(v):
@@ -171,3 +170,112 @@ def _as_int(v) -> Optional[int]:
     if v is None or pd.isna(v):
         return None
     return int(v)
+
+@dataclass
+class TableProfile:
+    table_name: str
+    source_file: Optional[str]
+    row_count: int
+    column_count: int
+    duplicate_row_count: int
+    pk_candidates: list[str]           # column names that are unique and non-null
+    grain_hint: Optional[str]          # e.g. "one row per order"
+    columns: list[ColumnProfile] = field(default_factory=list)
+
+# Common ID-like suffixes and names we use to guess what a row represents.
+_ID_SUFFIXES = ("_id", "_key", "_no", "_number", "_uuid")
+
+
+def _derive_grain(table_name: str, pk_candidates: list[str]) -> Optional[str]:
+    """
+    Heuristic: pick the strongest PK candidate and turn its name into a
+    human-readable 'one row per ...' description.
+
+    Examples:
+        pk='order_id'    -> "one row per order"
+        pk='customer_id' -> "one row per customer"
+        pk='id' on table 'products' -> "one row per product"
+        no PK candidates -> None
+    """
+    if not pk_candidates:
+        return None
+
+    # Prefer an ID-looking column if one exists.
+    def rank(name: str) -> int:
+        lower = name.lower()
+        if lower == "id":
+            return 1
+        for suffix in _ID_SUFFIXES:
+            if lower.endswith(suffix):
+                return 0
+        return 2
+
+    best = sorted(pk_candidates, key=rank)[0]
+    noun = best.lower()
+
+    # Strip common ID suffixes to get the noun.
+    for suffix in _ID_SUFFIXES:
+        if noun.endswith(suffix):
+            noun = noun[: -len(suffix)]
+            break
+
+    # If the stripped name is empty (col was just 'id'), fall back to table name.
+    if not noun:
+        noun = table_name.rstrip("s") or table_name  # crude singular
+
+    return f"one row per {noun}".replace("_", " ")
+
+def profile_table(
+    catalog: Catalog,
+    table_name: str,
+    compute_duplicates: bool = True,
+) -> TableProfile:
+    """
+    Profile one table end to end: every column + table-level stats.
+
+    Set compute_duplicates=False on very wide tables where a full SELECT DISTINCT
+    would be expensive. For narrow or small tables it is fine.
+    """
+    info = catalog.get_table_info(table_name)
+
+    # Per-column profiles
+    columns: list[ColumnProfile] = []
+    for col_name, col_type in info.columns:
+        columns.append(profile_column(catalog, table_name, col_name, col_type))
+
+    # Primary key candidates are columns that are unique AND non-null.
+    pk_candidates = [c.name for c in columns if c.is_unique]
+
+    # Duplicate rows: total rows minus distinct rows (one extra query).
+    duplicate_row_count = 0
+    if compute_duplicates and info.row_count > 0:
+        distinct_df = catalog.query(
+            f'SELECT COUNT(*) AS n FROM (SELECT DISTINCT * FROM "{table_name}")'
+        )
+        distinct_count = int(distinct_df["n"].iloc[0])
+        duplicate_row_count = max(info.row_count - distinct_count, 0)
+
+    return TableProfile(
+        table_name=table_name,
+        source_file=info.source_file,
+        row_count=info.row_count,
+        column_count=info.column_count,
+        duplicate_row_count=duplicate_row_count,
+        pk_candidates=pk_candidates,
+        grain_hint=_derive_grain(table_name, pk_candidates),
+        columns=columns,
+    )
+
+def profile_all_tables(
+    catalog: Catalog,
+    compute_duplicates: bool = True,
+) -> dict[str, TableProfile]:
+    """Profile every table currently in the catalog. Returns {table_name: TableProfile}."""
+    profiles: dict[str, TableProfile] = {}
+    for info in catalog.list_tables():
+        profiles[info.name] = profile_table(
+            catalog,
+            info.name,
+            compute_duplicates=compute_duplicates,
+        )
+    return profiles
