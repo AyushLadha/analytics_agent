@@ -6,16 +6,17 @@ Built on Streamlit, DuckDB, and the Claude Agent SDK. Runs locally, zero infrast
 
 Status: in active development. Session 1 (data ingestion layer) is complete; the agentic analysis layer is next.
 
-<!-- ![App screenshot](docs/screenshot.png) -->
 
 ## Features so far
 
 - Multi-file upload (CSV, Excel with multi-sheet support).
 - In-memory DuckDB catalog that survives Streamlit reruns.
-- Sidebar panel with per-table metadata (row count, column dtypes, source file), per-table remove, and clear-all controls.
+- Automatic per-table profiling: types, null %, distinct counts, numeric/string/temporal stats, primary key candidates, grain hint, duplicate row detection.
+- Sidebar panel with per-table metadata and rich column profiles (🔑 badges for PK candidates, inline enumeration of low-cardinality values).
+- Auto-generated markdown Data Dictionary (overview + per-table sections) with a download button. Same content will later become the context payload the agent reads at planning time.
 - One-click sample dataset loader (a star-schema of sales, customers, products for demos).
 - Robust error handling: a bad file surfaces a clear message without crashing the session.
-- Pytest smoke tests over the sanitizer, loaders, and catalog.
+- Pytest coverage over the sanitizer, loaders, catalog, profiler, and dictionary generator (41 tests).
 
 ## Run locally
 
@@ -56,33 +57,34 @@ pytest
 
 ```
 analytics_agent/
-├── app.py                      # Streamlit entry point
+├── app.py                          # Streamlit entry point
 ├── src/
-│   ├── catalog.py              # DuckDB catalog wrapper
-│   ├── loaders.py              # CSV and Excel loaders
+│   ├── catalog.py                  # DuckDB catalog wrapper
+│   ├── loaders.py                  # CSV and Excel loaders
+│   ├── profiler.py                 # Per-column and per-table profiler
+│   ├── data_dictionary.py          # Markdown dictionary generator
 │   └── ui/
-│       └── sidebar.py          # Sidebar dataset panel
+│       └── sidebar.py              # Sidebar dataset panel with cached profiles
 ├── scripts/
-│   └── generate_samples.py     # Generate the demo datasets
+│   └── generate_samples.py         # Generate the demo datasets
 ├── data/
-│   └── samples/                # Demo datasets (committed)
-├── tests/                      # Pytest smoke tests
+│   └── samples/                    # Demo datasets (committed)
+├── tests/                          # Pytest suite (41 tests)
 ├── requirements.txt
 └── README.md
 ```
 
 ## Roadmap
 
-Session 1 shipped the ingestion layer. The remaining weeks each ship a demo-worthy feature on top:
-
-| Week | Milestone                                                                 |
-|------|---------------------------------------------------------------------------|
-| 1    | Multi-file upload, DuckDB catalog, sidebar panel, sample data (done)      |
-| 2    | Per-table and cross-table profiler, data dictionary, ER diagram inference |
-| 3-4  | Agent core: tool registry (SQL, Python, chart), single-step answers       |
-| 5-6  | Agent orchestration: multi-step plans, cross-dataset reasoning, memory    |
-| 7    | Executive report builder with export to HTML and PDF                      |
-| 8    | Evals harness and observability dashboard (cost, latency, quality)        |
+| Week | Milestone                                                                              | Status     |
+|------|----------------------------------------------------------------------------------------|------------|
+| 1    | Multi-file upload, DuckDB catalog, sidebar panel, sample data                          | Shipped    |
+| 2    | Per-table profiler, grain hints, PK detection, markdown data dictionary with UI tab    | Shipped    |
+| 3    | Cross-table profiler: FK inference, referential integrity, Mermaid ER diagram          | Next       |
+| 4    | Agent core: tool registry (SQL, Python, chart), single-step answers                    | Planned    |
+| 5-6  | Agent orchestration: multi-step plans, cross-dataset reasoning, memory                 | Planned    |
+| 7    | Executive report builder with export to HTML and PDF                                   | Planned    |
+| 8    | Evals harness and observability dashboard (cost, latency, quality)                     | Planned    |
 
 ## Why this project
 
