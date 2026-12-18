@@ -213,11 +213,15 @@ def _derive_grain(table_name: str, pk_candidates: list[str]) -> Optional[str]:
     best = sorted(pk_candidates, key=rank)[0]
     noun = best.lower()
 
-    # Strip common ID suffixes to get the noun.
-    for suffix in _ID_SUFFIXES:
-        if noun.endswith(suffix):
-            noun = noun[: -len(suffix)]
-            break
+    if noun == "id":
+        # Bare 'id' column has no inherent noun; fall back to the table name.
+        noun = ""
+    else:
+        # Strip common ID suffixes to get the noun.
+        for suffix in _ID_SUFFIXES:
+            if noun.endswith(suffix):
+                noun = noun[: -len(suffix)]
+                break
 
     # If the stripped name is empty (col was just 'id'), fall back to table name.
     if not noun:
