@@ -1,9 +1,30 @@
 import streamlit as st
 from pathlib import Path
+
 import pandas as pd
+
 from src.catalog import Catalog
 from src.loaders import load_file
 from src.ui.sidebar import render_dataset_panel
+from src.profiler import TableProfile, profile_table
+from src.data_dictionary import generate_dictionary
+
+def _get_all_profiles(catalog: Catalog) -> dict[str, TableProfile]:
+    """
+    Fetch a profile for every table, reusing the sidebar cache when available.
+    Any missing profiles are computed and cached under the same key format
+    the sidebar uses, so both views stay in sync.
+    """
+    profiles: dict[str, TableProfile] = {}
+    for info in catalog.list_tables():
+        cache_key = f"profile_cache__{info.name}__{info.row_count}"
+        if cache_key in st.session_state:
+            profiles[info.name] = st.session_state[cache_key]
+        else:
+            profile = profile_table(catalog, info.name)
+            st.session_state[cache_key] = profile
+            profiles[info.name] = profile
+    return profiles
 
 # -------------------------------------------------------------------
 # Page setup
@@ -125,17 +146,43 @@ with st.sidebar:
             st.rerun()
 
 # -------------------------------------------------------------------
-# Main area: status of what has been loaded
+# Main area: tabs for Overview and Data Dictionary
 # -------------------------------------------------------------------
-
 st.divider()
 tables = catalog.list_tables()
 
-if not tables:
-    st.info("No data loaded yet. Upload a CSV or Excel file to begin.")
-else:
-    total_rows = sum(t.row_count for t in tables)
-    st.success(
-        f"Loaded **{len(tables)}** table(s), "
-        f"**{total_rows:,}** total rows. See the sidebar for details."
-    )
+tab_overview, tab_dict = st.tabs(["Overview", "Data Dictionary"])
+
+with tab_overview:
+    if not tables:
+        st.info("No data loaded yet. Upload a CSV or Excel file to begin.")
+    else:
+        total_rows = sum(t.row_count for t in tables)
+        st.success(
+            f"Loaded **{len(tables)}** table(s), "
+            f"**{total_rows:,}** total rows. See the sidebar for details."
+        )
+
+with tab_dict:
+    if not tables:
+        st.info(
+            "The data dictionary will appear here once you load a dataset. "
+            "It is also what the agent will read when it plans an analysis."
+        )
+    else:
+        profiles = _get_all_profiles(catalog)
+        md = generate_dictionary(profiles)
+
+        st.caption(
+            "Auto-generated from the loaded datasets. "
+            "This is the same context the agent will read at planning time."
+        )
+
+        st.download_button(
+            "Download dictionary.md",
+            data=md,
+            file_name="dictionary.md",
+            mime="text/markdown",
+        )
+
+        st.markdown(md)
