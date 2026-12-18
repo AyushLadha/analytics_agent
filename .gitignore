@@ -19,6 +19,7 @@ env/
 
 # Data (uploads are per-user, samples are committed)
 data/uploads/
+data/dictionary.md
 
 # DuckDB files
 *.duckdb
